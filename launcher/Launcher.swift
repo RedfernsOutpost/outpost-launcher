@@ -557,10 +557,15 @@ extension Model {
     var menuReturnFile: URL { FileManager.default.temporaryDirectory.appendingPathComponent("outpost-launcher-\(bundleID.isEmpty ? "game" : bundleID)-settings") }
     func hideWhilePlaying() {
         audio.fade(to: 0, over: 0.3)
+        // Stay running out of sight: with no window on screen macOS would otherwise quit the launcher (last window closed,
+        // automatic termination), and it could not come back when the game ends or open its settings for Change settings.
+        AppDelegate.playing = true
+        ProcessInfo.processInfo.disableAutomaticTermination("game running")
         for w in NSApp.windows { w.orderOut(nil) }
         NSApp.setActivationPolicy(.accessory)
     }
     func showAgain() {
+        if AppDelegate.playing { AppDelegate.playing = false; ProcessInfo.processInfo.enableAutomaticTermination("game running") }
         NSApp.setActivationPolicy(.regular)
         (NSApp.delegate as? AppDelegate)?.window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -1090,7 +1095,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
-    func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }
+    /// While a game runs the launcher's window is ordered out on purpose (hideWhilePlaying): it must not quit then
+    static var playing = false
+    func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { !AppDelegate.playing }
     /// Opened again while the game runs (the launcher is out of sight): bring the game forward.
     func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows: Bool) -> Bool {
         let games = Bundle.main.bundleURL.appendingPathComponent("Contents/Game").standardizedFileURL.path
