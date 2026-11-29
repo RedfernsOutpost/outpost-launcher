@@ -518,6 +518,10 @@ final class Model: ObservableObject {
         cfg.environment = env
         let started = Date()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+            // Tell macOS about the game app as it is now. After a game's engine is swapped and re-signed, macOS can keep its old
+            // record and refuse to start it ("can't be opened", error -10810) until the app is registered again.
+            let st = LSRegisterURL(url as CFURL, true)
+            if st != noErr { NSLog("launcher: LSRegisterURL %@ returned %d", url.path, st) }
             NSWorkspace.shared.openApplication(at: url, configuration: cfg) { app, err in
                 DispatchQueue.main.async {
                     self.launching = false

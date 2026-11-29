@@ -63,4 +63,8 @@ codesign --force --sign - "$OUT.partial" >/dev/null 2>&1
 # Keep a game app installed inside the launcher (Contents/Game) across rebuilds.
 if [[ -d "$OUT/Contents/Game" ]]; then mv "$OUT/Contents/Game" "$OUT.partial/Contents/Game"; fi
 rm -rf "$OUT"; mv "$OUT.partial" "$OUT"
+# Register the new build (and the game inside it) with macOS: a stale record makes the app fail to open (error -10810)
+LSREG=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+"$LSREG" -f "$OUT" 2>/dev/null || true
+for g in "$OUT"/Contents/Game/*.app(N); do "$LSREG" -f "$g" 2>/dev/null || true; done
 echo "built: $OUT"
