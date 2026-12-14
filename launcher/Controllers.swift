@@ -379,9 +379,14 @@ enum PadMap {
         m[target] = newSource
         map = m
     }
-    static func environment() -> [String: String] {
+    /// The engines differ in how they read it: Outpost's old local patch takes TARGET=SOURCE (marked by its log line in dmhost),
+    /// nxnative's own DM_PAD_MAP (input_map.h) takes SOURCE=TARGET: "the pad button SOURCE sends TARGET".
+    static func environment(game: URL?) -> [String: String] {
         guard isCustom else { return [:] }
-        return ["DM_PAD_MAP": buttons.map { "\($0)=\(source($0))" }.joined(separator: ",")]
+        let old = game.flatMap { try? Data(contentsOf: $0.appendingPathComponent("Contents/MacOS/dmhost"), options: .mappedIfSafe) }
+            .map { $0.range(of: Data("custom button layout (DM_PAD_MAP".utf8)) != nil } ?? false
+        let pairs = old ? buttons.map { "\($0)=\(source($0))" } : buttons.map { "\(source($0))=\($0)" }
+        return ["DM_PAD_MAP": pairs.joined(separator: ",")]
     }
     /// The Switch buttons the game gets for a set of default ones, with the layout applied.
     static func apply(_ pressed: Set<String>) -> Set<String> {

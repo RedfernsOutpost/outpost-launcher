@@ -511,7 +511,7 @@ final class Model: ObservableObject {
         env.merge(profileEnvironment()) { a, _ in a }
         env.merge(modEnvironment()) { a, _ in a }
         env.merge(Pads.ekipadEnvironment()) { a, _ in a }
-        env.merge(PadMap.environment()) { a, _ in a }
+        env.merge(PadMap.environment(game: gameURL)) { a, _ in a }
         try? FileManager.default.removeItem(at: menuReturnFile)
         if (values["gameMenu"] ?? "1") == "1" && GameMenu.supported(game: url) { env["DM_GAME_MENU"] = "1"; env["DM_GAME_MENU_LAUNCHER"] = menuReturnFile.path }
         if let nick = UserDefaults.standard.string(forKey: "playerName"), !nick.isEmpty { env["DM_NICK"] = nick }
