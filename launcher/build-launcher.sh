@@ -63,6 +63,14 @@ codesign --force --sign - "$OUT.partial" >/dev/null 2>&1
 # Keep a game app installed inside the launcher (Contents/Game) across rebuilds.
 if [[ -d "$OUT/Contents/Game" ]]; then mv "$OUT/Contents/Game" "$OUT.partial/Contents/Game"; fi
 rm -rf "$OUT"; mv "$OUT.partial" "$OUT"
+# Keep the game inside out of Apple's Games app (it would start the game without its launcher): move its games category aside and
+# re-sign it. The launcher does the same when it runs (tuckGameIfNeeded), but a freshly built game can be opened before that.
+for g in "$OUT"/Contents/Game/*.app(N); do
+  CAT=$(/usr/bin/plutil -extract LSApplicationCategoryType raw -o - "$g/Contents/Info.plist" 2>/dev/null) || continue
+  /usr/bin/plutil -replace DMOriginalCategory -string "$CAT" "$g/Contents/Info.plist"
+  /usr/bin/plutil -remove LSApplicationCategoryType "$g/Contents/Info.plist"
+  codesign --force --sign - --preserve-metadata=identifier,entitlements,flags "$g" >/dev/null 2>&1 || { echo "could not re-sign $g"; exit 1; }
+done
 # Register the new build (and the game inside it) with macOS: a stale record makes the app fail to open (error -10810)
 LSREG=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 "$LSREG" -f "$OUT" 2>/dev/null || true
