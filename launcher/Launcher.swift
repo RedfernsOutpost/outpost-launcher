@@ -122,6 +122,13 @@ final class Audio {
         return buf
     }
 
+    private func retry() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+            guard let self, !self.engine.isRunning else { return }
+            if AppDelegate.playing { self.retry() } else { self.start(self.current, fadeIn: 1.5) }   // no menu music over a game
+        }
+    }
+
     /// Start track i from the top, looping gaplessly.
     private func start(_ i: Int, fadeIn: Double) {
         guard let buf = buffer(i) else { return }
@@ -140,6 +147,9 @@ final class Audio {
             musicNode.scheduleBuffer(buf, at: nil, options: .loops)
         }
         musicNode.volume = 0
+        // Playing on an engine that isn't running raises an exception (a crash): macOS can refuse to start it, as when the Mac is
+        // asleep with its display off or there is no sound output. Stay silent and try again.
+        guard engine.isRunning else { retry(); return }
         if musicOn { musicNode.play(); fade(to: musicVolume, over: fadeIn) }
     }
 
