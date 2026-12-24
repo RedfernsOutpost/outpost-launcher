@@ -122,6 +122,7 @@ final class Audio {
         return buf
     }
 
+    private func playMusic() -> Bool { ranWithoutException { self.musicNode.play() } }
     private func retry() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
             guard let self, !self.engine.isRunning else { return }
@@ -147,10 +148,10 @@ final class Audio {
             musicNode.scheduleBuffer(buf, at: nil, options: .loops)
         }
         musicNode.volume = 0
-        // Playing on an engine that isn't running raises an exception (a crash): macOS can refuse to start it, as when the Mac is
-        // asleep with its display off or there is no sound output. Stay silent and try again.
+        // macOS can refuse to start the engine, or start it and never run it (the Mac is asleep, there is no sound output). Playing
+        // then raises an exception, which would close the launcher. Stay silent and try again.
         guard engine.isRunning else { retry(); return }
-        if musicOn { musicNode.play(); fade(to: musicVolume, over: fadeIn) }
+        if musicOn { if playMusic() { fade(to: musicVolume, over: fadeIn) } else { engine.stop(); retry() } }
     }
 
     /// The part of a buffer from `seconds` to its end (for intro + loop playback).
@@ -176,7 +177,7 @@ final class Audio {
         fade(to: 0, over: 0.35)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { if self.current == next { self.start(next, fadeIn: 0.8) } }
     }
-    func applyVolume() { musicNode.volume = musicOn ? musicVolume : 0; if musicOn && !musicNode.isPlaying && engine.isRunning { musicNode.play() } }
+    func applyVolume() { musicNode.volume = musicOn ? musicVolume : 0; if musicOn && !musicNode.isPlaying && engine.isRunning && !playMusic() { engine.stop(); retry() } }
     func fade(to v: Float, over secs: Double) {
         let start = musicNode.volume, steps = 30
         for i in 1...steps {

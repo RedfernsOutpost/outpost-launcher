@@ -110,6 +110,7 @@ make_theme.py         reads a built game's files and writes a theme folder (art,
 launcher/
   Launcher.swift      the launcher itself (SwiftUI)
   Controllers.swift   controller list, button tester, pairing help and controller options
+  Guard.h             keeps a sound error in macOS from closing the launcher
   build-launcher.sh   compiles it and wraps a theme folder into an .app
 recipes/<game>/       theme.json (+ an nxnative profile where one helps)
 tools/
