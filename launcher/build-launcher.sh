@@ -71,6 +71,14 @@ for g in "$OUT"/Contents/Game/*.app(N); do
   /usr/bin/plutil -remove LSApplicationCategoryType "$g/Contents/Info.plist"
   codesign --force --sign - --preserve-metadata=identifier,entitlements,flags "$g" >/dev/null 2>&1 || { echo "could not re-sign $g"; exit 1; }
 done
+# GAME_SIGN_ID=<name or hash of a code-signing certificate, from: security find-identity -v -p codesigning> signs the game with it.
+# macOS ties Input Monitoring (which some controllers need) to an ad hoc game's exact build, so every rebuild loses it; a game signed
+# with the same certificate keeps it. Without GAME_SIGN_ID, a game keeps the signature it has.
+if [[ -n "${GAME_SIGN_ID:-}" ]]; then
+  for g in "$OUT"/Contents/Game/*.app(N); do
+    codesign --force --timestamp=none --sign "$GAME_SIGN_ID" --preserve-metadata=identifier,entitlements,flags "$g" >/dev/null 2>&1 || { echo "could not sign $g with GAME_SIGN_ID"; exit 1; }
+  done
+fi
 # Register the new build (and the game inside it) with macOS: a stale record makes the app fail to open (error -10810)
 LSREG=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 "$LSREG" -f "$OUT" 2>/dev/null || true
