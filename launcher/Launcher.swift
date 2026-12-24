@@ -1203,7 +1203,9 @@ final class Installer: ObservableObject {
     var nxnative: URL { home.appendingPathComponent("nxnative") }
 
     init(_ m: Model) {
-        model = m; keys = Installer.findKeys(home)
+        // No folder search here: the main window makes this object while it is drawn, and reading Documents or Downloads makes macOS ask
+        // for permission (again after every rebuild), which froze the launcher with no window until it was answered. runChecks looks.
+        model = m
         if let s = ENV["LAUNCHER_INSTALL_SOURCE"] { source = URL(fileURLWithPath: s) }   // self-test hook
         if let k = ENV["LAUNCHER_INSTALL_KEYS"] { keys = URL(fileURLWithPath: k); userChoseKeys = true }   // self-test hook
     }
@@ -1365,7 +1367,7 @@ final class Installer: ObservableObject {
             if self.model?.recipe != nil && !Tools.artReady {
                 c.append(Check(id: "Art & music", ok: false, detail: "Tools to read the game's art and music: set up for you after the install", auto: true))
             }
-            var pickedKeys = keysNow
+            var pickedKeys = keysNow ?? Installer.findKeys(self.home)
             if let s = src {
                 let size = Installer.size(of: s)
                 let free = (try? Bundle.main.bundleURL.deletingLastPathComponent()
