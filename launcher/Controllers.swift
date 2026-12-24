@@ -78,8 +78,11 @@ enum Pads {
         for h in hid where h.gamepad && !h.product.isEmpty && !matched.contains(h.product) {
             matched.insert(h.product)
             let conn = connection(h.transport)
-            out.append(PadInfo(id: "padhid\(out.count)", name: h.product, detail: conn.isEmpty ? "Direct" : "\(conn) · direct",
-                               note: "macOS doesn't list this one as a game controller, so the game reads it directly. It works in the game, with full sticks; this menu and Test buttons may not respond to it."))
+            let raw = RawPads.shared, refused = raw.isRefused(h.product)
+            out.append(PadInfo(id: "padhid\(out.count)", name: h.product, detail: refused ? "Needs permission" : conn.isEmpty ? "Direct" : "\(conn) · direct",
+                               note: raw.isReading(h.product) ? "macOS doesn't list this one as a game controller, so the launcher and the game read it directly. Choose Test buttons to try it."
+                                   : refused ? "macOS needs your OK before the launcher can read this one. In System Settings → Privacy & Security → Input Monitoring, turn on this launcher, then quit it and open it again. The game has its own switch there."
+                                   : "macOS doesn't list this one as a game controller, so the game reads it directly. It works in the game, with full sticks; this menu and Test buttons may not respond to it."))
         }
         // An 8BitDo USB adapter in its PC (XInput) mode shows up as keyboard/mouse only.
         let eightBitDo = 0x2DC8
@@ -157,7 +160,16 @@ struct PadTestPanel: View {
     static func read() -> PadSnapshot {
         var s = PadSnapshot()
         let pads = Pads.gamepads()
-        s.count = pads.count
+        let raw = RawPads.shared
+        s.count = pads.count + raw.reading.count
+        if let r = raw.current, pads.isEmpty || !r.state.idle {   // a pad macOS doesn't list
+            s.name = r.name
+            s.pressed = PadMap.apply(r.state.pressed)
+            if r.vendor == RawPads.microsoft { s.glyph = ["A": "b.circle", "B": "a.circle", "X": "y.circle", "Y": "x.circle"] }
+            s.ls = CGPoint(x: CGFloat(r.state.lx), y: CGFloat(r.state.ly)); s.rs = CGPoint(x: CGFloat(r.state.rx), y: CGFloat(r.state.ry))
+            s.lt = r.state.lt; s.rt = r.state.rt
+            return s
+        }
         guard let c = GCController.current.flatMap({ $0.extendedGamepad != nil ? $0 : nil }) ?? pads.first, let g = c.extendedGamepad else { return s }
         s.name = c.vendorName ?? c.productCategory
         s.labelled = Pads.labelled(c)
@@ -191,7 +203,13 @@ struct PadTestPanel: View {
                 }
                 if s.name.isEmpty {
                     Spacer()
-                    Text("Connect a controller, then press any button.").font(font(t.bodyFont, 20, .semibold))
+                    Text(RawPads.shared.needsPermission ? "macOS needs your OK to read this controller here." : "Connect a controller, then press any button.").font(font(t.bodyFont, 20, .semibold))
+                    if RawPads.shared.needsPermission {
+                        Text("Turn on this launcher in Input Monitoring, then quit it and open it again.").font(font(t.bodyFont, 15, .medium))
+                        Text("OPEN INPUT MONITORING").font(font(t.menuFont, 17, .bold)).foregroundStyle(Color(hex: t.accentText))
+                            .padding(.horizontal, 24).frame(height: 46).background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: t.accent)))
+                            .contentShape(Rectangle()).onTapGesture { NSWorkspace.shared.open(RawPads.inputMonitoringURL) }
+                    }
                     Text("Pads the game reads directly (marked \"direct\" in the list) don't show here, but still work in the game.")
                         .font(font(t.bodyFont, 14, .regular)).foregroundStyle(Color(hex: t.dim)).multilineTextAlignment(.center)
                     Spacer()
@@ -236,7 +254,7 @@ struct PadTestPanel: View {
             timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { _ in
                 s = PadTestPanel.read()
                 // The pad's own back button (GameController's buttonB) held 2 s closes the tester.
-                let back = Pads.gamepads().contains { $0.extendedGamepad?.buttonB.isPressed == true }
+                let back = Pads.gamepads().contains { $0.extendedGamepad?.buttonB.isPressed == true } || RawPads.shared.reading.contains { $0.state.buttons.contains(2) }
                 if back { if holdStart == nil { holdStart = Date() } } else { holdStart = nil }
                 hold = holdStart.map { min(1, Date().timeIntervalSince($0) / 2) } ?? 0
                 if hold >= 1 { holdStart = nil; hold = 0; close() }

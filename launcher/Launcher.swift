@@ -435,6 +435,7 @@ final class Model: ObservableObject {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self?.refreshPads() }
             }
         }
+        RawPads.shared.onChange = { [weak self] in DispatchQueue.main.async { self?.refreshPads() } }
         padTimer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in self?.refreshPads() }   // battery, raw pads
     }
 
@@ -600,6 +601,8 @@ final class InputHub: ObservableObject {
             (n.object as? GCController).map { self?.attach($0) }
         }
         GCController.controllers().forEach(attach)
+        RawPads.shared.onInput = { [weak self] i in self?.lastFromPad = true; self?.handler?(i) }   // pads macOS doesn't list
+        RawPads.shared.start()
     }
     deinit { if let m = monitor { NSEvent.removeMonitor(m) } }
     private func attach(_ c: GCController) {

@@ -59,7 +59,7 @@ cat > "$OUT.partial/Contents/Info.plist" <<EOF
 </dict></plist>
 EOF
 plutil -lint -s "$OUT.partial/Contents/Info.plist" || { echo "bad Info.plist"; exit 1; }
-codesign --force --sign - "$OUT.partial" >/dev/null 2>&1
+codesign --force --timestamp=none --sign "${GAME_SIGN_ID:--}" "$OUT.partial" >/dev/null 2>&1 || { echo "could not sign the launcher"; exit 1; }
 # Keep a game app installed inside the launcher (Contents/Game) across rebuilds.
 if [[ -d "$OUT/Contents/Game" ]]; then mv "$OUT/Contents/Game" "$OUT.partial/Contents/Game"; fi
 rm -rf "$OUT"; mv "$OUT.partial" "$OUT"
@@ -71,9 +71,9 @@ for g in "$OUT"/Contents/Game/*.app(N); do
   /usr/bin/plutil -remove LSApplicationCategoryType "$g/Contents/Info.plist"
   codesign --force --sign - --preserve-metadata=identifier,entitlements,flags "$g" >/dev/null 2>&1 || { echo "could not re-sign $g"; exit 1; }
 done
-# GAME_SIGN_ID=<name or hash of a code-signing certificate, from: security find-identity -v -p codesigning> signs the game with it.
-# macOS ties Input Monitoring (which some controllers need) to an ad hoc game's exact build, so every rebuild loses it; a game signed
-# with the same certificate keeps it. Without GAME_SIGN_ID, a game keeps the signature it has.
+# GAME_SIGN_ID=<name or hash of a code-signing certificate, from: security find-identity -v -p codesigning> signs the launcher and the game with it.
+# macOS ties Input Monitoring (which some controllers need) to an ad hoc game's exact build, so every rebuild loses it; an app signed
+# with the same certificate keeps it. Without GAME_SIGN_ID the launcher is signed ad hoc and a game keeps the signature it has.
 if [[ -n "${GAME_SIGN_ID:-}" ]]; then
   for g in "$OUT"/Contents/Game/*.app(N); do
     codesign --force --timestamp=none --sign "$GAME_SIGN_ID" --preserve-metadata=identifier,entitlements,flags "$g" >/dev/null 2>&1 || { echo "could not sign $g with GAME_SIGN_ID"; exit 1; }
